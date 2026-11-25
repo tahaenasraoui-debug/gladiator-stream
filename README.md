@@ -1,13 +1,13 @@
-
 # Gladiator Stream
 
 **Zero-Latency Interactive Twitch Chat Boss-Raid Overlay for OBS & Streamlabs**
 
+[![CI](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml/badge.svg)](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![WebSockets](https://img.shields.io/badge/WebSockets-30_Hz_Tick-010101?style=flat-square&logo=socketdotio&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
 [![HTML5 Canvas](https://img.shields.io/badge/HTML5_Canvas-60_FPS_Lerp-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
 [![Twitch IRC](https://img.shields.io/badge/Twitch_IRC-tmi.js-9146FF?style=flat-square&logo=twitch&logoColor=white)](https://tmijs.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
 Built for the **Codex x TwitchCon Hackathon**.
 
@@ -26,8 +26,6 @@ Viewers type native chat commands (`!spawn`, `!attack`, `!heal`, `!taunt`) to dr
 ## Demo
 
 ![Gladiator Stream Overlay Demo](assets/demo.png)
-
-*To add your screenshot or GIF: take a screenshot of `http://localhost:3000/?debug=true` in action, save it as `assets/demo.png` (or `public/demo.png`) inside the repository, and push it.*
 
 ---
 
@@ -92,20 +90,18 @@ Viewers type native chat commands (`!spawn`, `!attack`, `!heal`, `!taunt`) to dr
 ### 1. Clone & Install
 
 ```bash
-git clone [https://github.com/tahaenasraoui-debug/gladiator-stream.git](https://github.com/tahaenasraoui-debug/gladiator-stream.git)
+git clone https://github.com/tahaenasraoui-debug/gladiator-stream.git
 cd gladiator-stream
 npm install
-
 ```
 
 ### 2. Configure Environment
 
-Create a `.env` file in the root directory:
+Copy `.env.example` to `.env` (or create a `.env` file in the root directory):
 
 ```ini
 PORT=3000
 TWITCH_CHANNEL=your_twitch_username
-
 ```
 
 ### 3. Run the Server
@@ -213,31 +209,22 @@ curl -X POST http://localhost:3000/api/simulate \
 
 ```text
 gladiator-stream/
+├── LICENSE               # MIT license
 ├── package.json          # Project metadata and dependencies (express, ws, tmi.js, dotenv)
-├── .env                  # Environment variables (PORT, TWITCH_CHANNEL)
+├── .env.example          # Example environment configuration (PORT, TWITCH_CHANNEL)
 ├── server.js             # Twitch IRC bridge, rate limiter, 30Hz physics/AI loop, WS server
 ├── README.md             # Project documentation
 ├── assets/
 │   └── demo.png          # Demo screenshot / GIF
+├── tests/                # Unit & integration tests (node --test)
 └── public/
     ├── index.html        # 1920x1080 OBS overlay DOM, Boss HUD, Victory Banner, Debug UI
     ├── style.css         # Transparent layout, HUD bars, and keyframe animations
     └── arena.js          # 60FPS Canvas 2D renderer, entity lerp, procedural sprites & VFX
-
 ```
 
 ---
 
 ## License
 
-Released under the [MIT License](https://opensource.org/licenses/MIT).
-
-```
-
-### Quick Command to Update & Push Your README
-After saving `README.md` (and optionally dropping a screenshot at `assets/demo.png`), run:
-
-```bash
-git add README.md && git commit -m "docs: clean up README formatting and add demo section" && git push
-
-```
+Released under the [MIT License](LICENSE).

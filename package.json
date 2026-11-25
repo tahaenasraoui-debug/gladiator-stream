@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "description": "Zero-latency Twitch chat interactive boss-raid overlay for OBS",
   "main": "server.js",
+  "license": "MIT",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "dotenv": "^16.6.1",

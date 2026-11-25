@@ -261,14 +261,26 @@ function addFeedEntry(text) {
 
 function showVictoryBanner(killer, leaderboard) {
   victoryKillerEl.textContent = `Final Blow Delivered By: ${killer}`;
-  leaderboardListEl.innerHTML = '';
-  leaderboard.forEach((entry) => {
+  while (leaderboardListEl.firstChild) {
+    leaderboardListEl.removeChild(leaderboardListEl.firstChild);
+  }
+  (leaderboard || []).forEach((entry) => {
     const row = document.createElement('div');
     row.className = 'leader-row';
-    row.innerHTML = `
-      <span>#${entry.rank} ${entry.displayName} <small>(${entry.role.toUpperCase()})</small></span>
-      <span class="leader-dmg">${entry.damage.toLocaleString()} DMG</span>
-    `;
+
+    const playerSpan = document.createElement('span');
+    playerSpan.appendChild(document.createTextNode(`#${entry.rank} ${entry.displayName} `));
+
+    const roleEl = document.createElement('small');
+    roleEl.textContent = `(${String(entry.role || '').toUpperCase()})`;
+    playerSpan.appendChild(roleEl);
+
+    const damageSpan = document.createElement('span');
+    damageSpan.className = 'leader-dmg';
+    damageSpan.textContent = `${Number(entry.damage ?? 0).toLocaleString()} DMG`;
+
+    row.appendChild(playerSpan);
+    row.appendChild(damageSpan);
     leaderboardListEl.appendChild(row);
   });
   victoryBannerEl.classList.remove('hidden');

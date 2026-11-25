@@ -38,6 +38,12 @@ const wss = new WebSocket.Server({ server });
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
+app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'Invalid JSON payload' });
+    }
+    return next(err);
+});
 
 // --- AUTHORITATIVE GAME STATE ---
 const rateLimits = new Map(); // username -> lastCommandTimestamp
@@ -112,24 +118,73 @@ function resetBossEncounter() {
     broadcastEvent('BOSS_RESET', {});
 }
 
+/**
+ * Validate the body of POST /api/simulate requests.
+ * @param {unknown} body
+ * @returns {{ valid: true, username: string, message: string } | { valid: false, error: string }}
+ */
+function validateSimulatePayload(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return { valid: false, error: 'Request body must be a JSON object' };
+    }
+    const { username, message } = body;
+    if (typeof username !== 'string' || typeof message !== 'string') {
+        return { valid: false, error: 'username and message must be strings' };
+    }
+    const cleanUsername = username.trim();
+    const cleanMessage = message.trim();
+    if (!cleanUsername || !cleanMessage) {
+        return { valid: false, error: 'username and message must be non-empty strings' };
+    }
+    return { valid: true, username: cleanUsername, message: cleanMessage };
+}
+
+/**
+ * Reset in-memory game and rate-limit state to initial encounter defaults.
+ */
+function resetGameState() {
+    rateLimits.clear();
+    gameState.phase = 'COMBAT';
+    gameState.victoryTimer = 0;
+    gameState.players.clear();
+    gameState.actionFeed = [];
+    gameState.leaderboard = [];
+    gameState.boss.name = 'MALAKOR THE ANNIHILATOR';
+    gameState.boss.x = ARENA.CENTER_X;
+    gameState.boss.y = ARENA.GROUND_Y;
+    gameState.boss.vx = 0;
+    gameState.boss.hp = 2500;
+    gameState.boss.maxHp = 2500;
+    gameState.boss.baseHp = 2500;
+    gameState.boss.state = 'IDLE';
+    gameState.boss.stateTimer = 90;
+    gameState.boss.target = null;
+    gameState.boss.facing = 1;
+    gameState.boss.attackRadius = 0;
+    delete gameState.boss.nextAttackType;
+}
+
 // --- COMMAND HANDLER ---
 function handleChatCommand(username, displayName, rawMessage, userColor) {
+    if (typeof username !== 'string' || typeof rawMessage !== 'string') return;
+
     const now = Date.now();
     const cleanMsg = rawMessage.trim().toLowerCase();
     if (!cleanMsg.startsWith('!')) return;
 
     // Rate Limiter check
-    const lastCmd = rateLimits.get(username) || 0;
-    if (now - lastCmd < USER_COOLDOWN_MS) return;
+    const lastCmd = rateLimits.get(username);
+    if (lastCmd !== undefined && now - lastCmd < USER_COOLDOWN_MS) return;
     rateLimits.set(username, now);
 
+    const safeDisplayName = typeof displayName === 'string' && displayName.trim() ? displayName : username;
     const parts = cleanMsg.split(/\s+/);
     const cmd = parts[0];
     const arg = parts[1];
 
     // 1. !SPAWN <warrior|archer|mage>
     if (cmd === '!spawn') {
-        const chosenClass = CLASSES[arg] ? arg : 'warrior';
+        const chosenClass = Object.hasOwn(CLASSES, arg) ? arg : 'warrior';
         const template = CLASSES[chosenClass];
         const spawnSide = Math.random() > 0.5 ? 1 : -1;
         const spawnX = ARENA.CENTER_X + (spawnSide * (280 + Math.random() * 450));
@@ -141,10 +196,11 @@ function handleChatCommand(username, displayName, rawMessage, userColor) {
             existing.hp = template.hp;
             existing.atk = template.atk;
             existing.range = template.range;
+            existing.speed = template.speed;
             existing.targetX = spawnX;
             existing.lastActive = now;
             existing.animState = 'MOVE';
-            logAction(`${displayName} switched class to ${template.label}!`);
+            logAction(`${safeDisplayName} switched class to ${template.label}!`);
             broadcastEvent('FLOATING_TEXT', {
                 x: existing.x, y: existing.y - 90,
                 text: `CLASS: ${template.label}`, color: template.color, style: 'BUFF'
@@ -152,7 +208,7 @@ function handleChatCommand(username, displayName, rawMessage, userColor) {
         } else {
             const gladiator = {
                 username,
-                displayName,
+                displayName: safeDisplayName,
                 role: chosenClass,
                 color: userColor || template.color,
                 x: spawnX,
@@ -171,7 +227,7 @@ function handleChatCommand(username, displayName, rawMessage, userColor) {
             };
             gameState.players.set(username, gladiator);
             recalculateBossScaling();
-            logAction(`${displayName} entered the arena as a ${template.label}!`);
+            logAction(`${safeDisplayName} entered the arena as a ${template.label}!`);
             broadcastEvent('PARTICLE_BURST', { x: spawnX, y: ARENA.GROUND_Y - 30, color: gladiator.color, count: 25 });
             broadcastEvent('FLOATING_TEXT', {
                 x: spawnX, y: ARENA.GROUND_Y - 95,
@@ -211,18 +267,18 @@ function handleChatCommand(username, displayName, rawMessage, userColor) {
             fromX: player.x,
             fromY: player.y - 45,
             toX: gameState.boss.x + (Math.random() * 60 - 30),
-                       toY: gameState.boss.y - 110,
-                       role: player.role,
-                       color: player.color,
-                       isCrit
+            toY: gameState.boss.y - 110,
+            role: player.role,
+            color: player.color,
+            isCrit
         });
 
         broadcastEvent('FLOATING_TEXT', {
             x: gameState.boss.x + (Math.random() * 90 - 45),
-                       y: gameState.boss.y - 160 + (Math.random() * 40 - 20),
-                       text: isCrit ? `CRIT! -${dmg}` : `-${dmg}`,
-                       color: isCrit ? '#facc15' : '#ffffff',
-                       style: isCrit ? 'CRIT' : 'NORMAL'
+            y: gameState.boss.y - 160 + (Math.random() * 40 - 20),
+            text: isCrit ? `CRIT! -${dmg}` : `-${dmg}`,
+            color: isCrit ? '#facc15' : '#ffffff',
+            style: isCrit ? 'CRIT' : 'NORMAL'
         });
 
         // Check Boss Defeat
@@ -269,8 +325,8 @@ function handleChatCommand(username, displayName, rawMessage, userColor) {
             x: player.x,
             y: player.y - 95,
             text: 'TAUNT! (+50% DEF)',
-                       color: '#fb923c',
-                       style: 'CRIT'
+            color: '#fb923c',
+            style: 'CRIT'
         });
         broadcastEvent('TAUNT_WAVE', { x: player.x, y: player.y - 40 });
         logAction(`${player.displayName} taunted Malakor!`);
@@ -313,8 +369,19 @@ function updateGameTick() {
     for (const [username, player] of gameState.players.entries()) {
         if (now - player.lastActive > INACTIVITY_LIMIT_MS) {
             gameState.players.delete(username);
+            rateLimits.delete(username);
+            if (gameState.boss.target === username) {
+                gameState.boss.target = null;
+            }
             recalculateBossScaling();
             logAction(`${player.displayName} despawned due to inactivity.`);
+        }
+    }
+
+    // Prune stale rate-limit entries for chatters who never spawned
+    for (const [username, lastCommandAt] of rateLimits.entries()) {
+        if (now - lastCommandAt > INACTIVITY_LIMIT_MS && !gameState.players.has(username)) {
+            rateLimits.delete(username);
         }
     }
 
@@ -465,13 +532,13 @@ function broadcastWorldState(now) {
             role: p.role,
             color: p.color,
             x: Math.round(p.x),
-                               y: Math.round(p.y),
-                               hp: p.hp,
-                               maxHp: p.maxHp,
-                               taunting: now < p.tauntUntil,
-                               facing: p.facing,
-                               animState: p.animState,
-                               totalDamage: p.totalDamage
+            y: Math.round(p.y),
+            hp: p.hp,
+            maxHp: p.maxHp,
+            taunting: now < p.tauntUntil,
+            facing: p.facing,
+            animState: p.animState,
+            totalDamage: p.totalDamage
         });
         // Reset single-frame attack state after broadcast
         if (p.animState === 'ATTACK') p.animState = 'IDLE';
@@ -499,43 +566,92 @@ function broadcastWorldState(now) {
     broadcastEvent('STATE_TICK', statePacket);
 }
 
-// --- TWITCH IRC CLIENT SETUP ---
-const twitchClient = new tmi.Client({
-    options: { debug: false },
-    connection: { reconnect: true, secure: true },
-    channels: [TWITCH_CHANNEL]
-});
-
-twitchClient.connect().then(() => {
-    console.log(`[TWITCH] Connected to IRC channel #${TWITCH_CHANNEL}`);
-}).catch((err) => {
-    console.warn(`[TWITCH] Warning: Could not connect to #${TWITCH_CHANNEL} (${err.message}). Local simulation still active.`);
-});
-
-twitchClient.on('message', (channel, tags, message, self) => {
-    if (self) return;
-    const username = tags.username || 'chatter';
-    const displayName = tags['display-name'] || username;
-    const userColor = tags.color || null;
-    handleChatCommand(username, displayName, message, userColor);
-});
-
 // --- LOCAL REST SIMULATION ENDPOINT (For testing without live chat) ---
 app.post('/api/simulate', (req, res) => {
-    const { username, message } = req.body;
-    if (!username || !message) return res.status(400).json({ error: 'Missing username or message' });
-    handleChatCommand(username.toLowerCase(), username, message, null);
-    res.json({ status: 'ok' });
+    const validation = validateSimulatePayload(req.body);
+    if (!validation.valid) {
+        return res.status(400).json({ error: validation.error });
+    }
+    handleChatCommand(validation.username.toLowerCase(), validation.username, validation.message, null);
+    return res.json({ status: 'ok' });
 });
 
-// --- START SERVER & TICK LOOP ---
-setInterval(updateGameTick, 1000 / TICK_RATE);
+// --- SERVER LIFECYCLE & TWITCH IRC CLIENT SETUP ---
+let tickInterval = null;
+let twitchClient = null;
 
-server.listen(PORT, () => {
-    console.log(`====================================================`);
-    console.log(`⚔️  GLADIATOR STREAM OVERLAY SERVER RUNNING`);
-    console.log(`🔗 OBS Browser Source URL: http://localhost:${PORT}`);
-    console.log(`🧪 Test Mode Overlay URL:  http://localhost:${PORT}/?debug=true`);
-    console.log(`📺 Listening to Twitch:    #${TWITCH_CHANNEL}`);
-    console.log(`====================================================`);
-});
+/**
+ * Connect Twitch IRC, start the authoritative tick loop, and listen for HTTP/WS traffic.
+ * @param {number|string} [port=PORT]
+ * @returns {http.Server}
+ */
+function startServer(port = PORT) {
+    if (!twitchClient) {
+        twitchClient = new tmi.Client({
+            options: { debug: false },
+            connection: { reconnect: true, secure: true },
+            channels: [TWITCH_CHANNEL]
+        });
+
+        twitchClient.connect().then(() => {
+            console.log(`[TWITCH] Connected to IRC channel #${TWITCH_CHANNEL}`);
+        }).catch((err) => {
+            console.warn(`[TWITCH] Warning: Could not connect to #${TWITCH_CHANNEL} (${err.message}). Local simulation still active.`);
+        });
+
+        twitchClient.on('message', (channel, tags, message, self) => {
+            if (self) return;
+            const username = tags.username || 'chatter';
+            const displayName = tags['display-name'] || username;
+            const userColor = tags.color || null;
+            handleChatCommand(username, displayName, message, userColor);
+        });
+    }
+
+    if (!tickInterval) {
+        tickInterval = setInterval(updateGameTick, 1000 / TICK_RATE);
+    }
+
+    if (!server.listening) {
+        server.listen(port, () => {
+            console.log(`====================================================`);
+            console.log(`⚔️  GLADIATOR STREAM OVERLAY SERVER RUNNING`);
+            console.log(`🔗 OBS Browser Source URL: http://localhost:${port}`);
+            console.log(`🧪 Test Mode Overlay URL:  http://localhost:${port}/?debug=true`);
+            console.log(`📺 Listening to Twitch:    #${TWITCH_CHANNEL}`);
+            console.log(`====================================================`);
+        });
+    }
+
+    return server;
+}
+
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = {
+    ARENA,
+    CLASSES,
+    TICK_RATE,
+    USER_COOLDOWN_MS,
+    INACTIVITY_LIMIT_MS,
+    VICTORY_RESET_MS,
+    app,
+    server,
+    wss,
+    rateLimits,
+    gameState,
+    validateSimulatePayload,
+    recalculateBossScaling,
+    resetBossEncounter,
+    handleChatCommand,
+    triggerBossVictory,
+    updateGameTick,
+    executeBossStrike,
+    broadcastWorldState,
+    broadcastEvent,
+    logAction,
+    resetGameState,
+    startServer
+};
