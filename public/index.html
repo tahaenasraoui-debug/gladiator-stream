@@ -2,61 +2,165 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
-  <title>Gladiator Stream - OBS Overlay</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gladiator Stream - Boss Raid Arena</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Main 1920x1080 Transparent Container -->
+  <!-- Main 1920x1080 Stage Container -->
   <div id="overlay-container">
 
-    <!-- Persistent Top/Mid Arena HUD -->
+    <!-- Main HUD Layer -->
     <div id="hud-layer">
-      <!-- Boss Health Bar & Status -->
-      <div id="boss-hud">
-        <div class="boss-title-row">
-          <span id="boss-name">MALAKOR THE ANNIHILATOR</span>
-          <span id="boss-status-badge" class="badge-idle">IDLE</span>
+      <div id="hud-left-cluster">
+        <!-- Boss Health Bar & Encounter Status -->
+        <div id="boss-hud">
+          <div class="boss-title-row">
+            <div class="boss-identity">
+              <span id="boss-name">Brutus the Iron Butcher</span>
+              <span id="boss-title-sub">Pit champion of the sunken sands</span>
+            </div>
+            <div class="boss-meta">
+              <span id="boss-tier-badge">Boss 1 of 6 · Tier 1 · Phase 1</span>
+              <span id="boss-status-badge" class="badge-idle">
+                <svg class="status-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" />
+                </svg>
+                <span id="boss-status-text">Idle</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="hp-bar-outer">
+            <div id="boss-hp-damage-trail"></div>
+            <div id="boss-hp-fill"></div>
+            <div class="hp-tick" style="left: 60%"></div>
+            <div class="hp-tick" style="left: 25%"></div>
+            <span id="boss-hp-text">2,500 / 2,500 HP</span>
+          </div>
+
+          <div class="hud-sub-row">
+            <div class="hud-stats">
+              <span id="active-gladiators">0 fighters</span>
+              <span id="conn-status" class="conn-connecting">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="conn-status-text">Connecting</span>
+              </span>
+            </div>
+            <span class="command-hint">
+              Chat: <code>!spawn warrior|archer|mage|rogue</code> <code>!attack</code> <code>!dodge</code> <code>!heal</code> <code>!taunt</code> <code>!ult</code>
+            </span>
+          </div>
         </div>
-        <div class="hp-bar-outer">
-          <div id="boss-hp-damage-trail"></div>
-          <div id="boss-hp-fill"></div>
-          <span id="boss-hp-text">2500 / 2500 HP</span>
-        </div>
-        <div class="hud-sub-row">
-          <span id="active-gladiators">⚔️ Active Gladiators: 0</span>
-          <span class="command-hint">Commands: <b>!spawn warrior|archer|mage</b> • <b>!attack</b> • <b>!heal</b> • <b>!taunt</b></span>
+
+        <!-- Raid Combo Readout -->
+        <div id="raid-combo-box" class="hidden">
+          <div class="combo-label">Raid combo</div>
+          <div id="raid-combo-count">0x</div>
+          <div id="raid-combo-bonus">+0% damage</div>
         </div>
       </div>
 
-      <!-- Live Action Feed -->
-      <div id="action-feed"></div>
+      <!-- Live Action Feed & Empty State -->
+      <div id="feed-column">
+        <div id="empty-state" class="empty-state">
+          No fighters in the arena. Type <code>!spawn warrior</code> in chat or open Controls to add one.
+        </div>
+        <div id="action-feed"></div>
+      </div>
     </div>
 
-    <!-- End-of-Round Victory Banner (Hidden during combat) -->
+    <!-- Phase / Boss Transition Notice -->
+    <div id="phase-banner" class="hidden">
+      <div id="phase-banner-title">Phase 2: Enraged</div>
+      <div id="phase-banner-sub">Brutus the Iron Butcher calls meteor strikes</div>
+    </div>
+
+    <!-- End-of-Round Victory Summary -->
     <div id="victory-banner" class="hidden">
-      <div class="victory-header">🏆 BOSS DEFEATED! 🏆</div>
-      <div id="victory-killer" class="victory-sub">Final Blow: ---</div>
-      <div class="leaderboard-title">TOP DAMAGE DEALERS</div>
+      <div class="victory-header">Boss defeated</div>
+      <div id="victory-killer" class="victory-sub">Final Blow Delivered By: ---</div>
+      <div class="leaderboard-title">Top damage dealers</div>
       <div id="leaderboard-list"></div>
-      <div id="victory-countdown">Next Boss Spawns in 30s...</div>
+      <div id="victory-countdown">Next boss in 30s</div>
     </div>
 
-    <!-- Optional Local Debug Toolbar (Only visible with ?debug=true) -->
-    <div id="debug-panel" class="hidden">
-      <div class="debug-title">🛠️ Hackathon Demo Simulator</div>
-      <button onclick="simCmd('!spawn warrior')">+ Spawn Warrior</button>
-      <button onclick="simCmd('!spawn archer')">+ Spawn Archer</button>
-      <button onclick="simCmd('!spawn mage')">+ Spawn Mage</button>
-      <button onclick="simCrowdAttack()">⚔️ All Attack</button>
-      <button onclick="simCmd('!heal')">💚 Random Heal</button>
-      <button onclick="simCmd('!taunt')">🛡️ Random Taunt</button>
-    </div>
+    <!-- Quiet Controls Toggle Button (Stage Mode) -->
+    <button id="open-controls-btn" class="btn-ghost controls-toggle hidden" onclick="toggleDebugPanel()" aria-label="Open raid simulator controls">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M2.5 4.5H13.5M2.5 8H13.5M2.5 11.5H13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </svg>
+      <span>Controls</span>
+    </button>
+
+    <!-- Fixed-Width Raid Simulator Drawer -->
+    <aside id="debug-panel" class="hidden" aria-label="Raid simulator controls">
+      <div class="drawer-header">
+        <h2 class="debug-title">Raid simulator</h2>
+        <button class="btn-ghost btn-compact" onclick="toggleDebugPanel()" aria-label="Close raid simulator">Close</button>
+      </div>
+
+      <div class="drawer-section">
+        <button id="btn-auto-raid" class="btn-primary btn-full" onclick="toggleAutoRaid()">Start auto-raid</button>
+      </div>
+
+      <div class="drawer-section">
+        <label class="field-label" for="boss-select">Encounter boss</label>
+        <div class="boss-picker-row">
+          <select id="boss-select" onchange="selectBossById(this.value)">
+            <option value="brutus">1. Brutus the Iron Butcher</option>
+            <option value="corvus">2. Lady Corvus of the Bell</option>
+            <option value="oakhide">3. Oakhide the Bog Stalker</option>
+            <option value="veylen">4. Sir Veylen the Broken</option>
+            <option value="maren">5. Kiln-Keeper Maren</option>
+            <option value="voss">6. Archon Voss of the Salt Flats</option>
+          </select>
+          <button class="btn-secondary" onclick="nextBoss()">Next boss</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="field-label">Spawn fighter</div>
+        <div class="debug-grid">
+          <button class="btn-secondary" onclick="simCmd('!spawn warrior')">Warrior</button>
+          <button class="btn-secondary" onclick="simCmd('!spawn archer')">Archer</button>
+          <button class="btn-secondary" onclick="simCmd('!spawn mage')">Mage</button>
+          <button class="btn-secondary" onclick="simCmd('!spawn rogue')">Rogue</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="field-label">Combat actions</div>
+        <div class="debug-grid">
+          <button class="btn-secondary" onclick="simCrowdAttack()">Attack all</button>
+          <button class="btn-secondary" onclick="dispatchDemoAction('allUlt')">Cast ult</button>
+          <button class="btn-secondary" onclick="dispatchDemoAction('allDodge')">Dodge all</button>
+          <button class="btn-secondary" onclick="simCmd('!heal')">Cast heal</button>
+          <button class="btn-secondary btn-span-2" onclick="simCmd('!taunt')">Taunt boss</button>
+        </div>
+      </div>
+
+      <div class="drawer-section drawer-utilities">
+        <button id="btn-sound" class="btn-ghost" onclick="toggleSound()">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M2.5 6.2H5.4L9 3.2V12.8L5.4 9.8H2.5V6.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            <path d="M11.5 5.4C12.3 6.2 12.7 7.1 12.7 8C12.7 8.9 12.3 9.8 11.5 10.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <span id="btn-sound-label">Audio off</span>
+        </button>
+        <button id="btn-bg-mode" class="btn-ghost" onclick="toggleBgMode()">Arena stage</button>
+      </div>
+
+      <div class="debug-hotkeys">
+        Keys: <code>1-4</code> spawn, <code>Space</code> attack, <code>U</code> ult, <code>D</code> dodge, <code>H</code> heal, <code>T</code> taunt, <code>A</code> auto-raid, <code>M</code> audio, <code>B</code> background
+      </div>
+    </aside>
 
     <!-- 1920x1080 Interactive Render Canvas -->
     <canvas id="arena-canvas" width="1920" height="1080"></canvas>
   </div>
 
+  <script src="audio.js"></script>
   <script src="arena.js"></script>
 </body>
 </html>
