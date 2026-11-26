@@ -3,6 +3,7 @@
 **Zero-Latency Interactive Twitch Chat Boss-Raid Overlay for OBS & Streamlabs**
 
 [![CI](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml/badge.svg)](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-2ea44f?style=flat-square&logo=github)](https://tahaenasraoui-debug.github.io/gladiator-stream/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18.0.0-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![WebSockets](https://img.shields.io/badge/WebSockets-30_Hz_Tick-010101?style=flat-square&logo=socketdotio&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
 [![HTML5 Canvas](https://img.shields.io/badge/HTML5_Canvas-60_FPS_Lerp-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
@@ -24,6 +25,8 @@ Viewers type native chat commands (`!spawn`, `!attack`, `!heal`, `!taunt`) to dr
 ---
 
 ## Demo
+
+**Live Demo:** [https://tahaenasraoui-debug.github.io/gladiator-stream/](https://tahaenasraoui-debug.github.io/gladiator-stream/)
 
 ![Gladiator Stream Overlay Demo](assets/demo.png)
 
