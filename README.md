@@ -1,6 +1,6 @@
 # Gladiator Stream
 
-**Zero-Latency Interactive Twitch Chat Boss-Raid Overlay for OBS & Streamlabs**
+Interactive Twitch chat boss-raid overlay for OBS and Streamlabs.
 
 [![CI](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml/badge.svg)](https://github.com/tahaenasraoui-debug/gladiator-stream/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-2ea44f?style=flat-square&logo=github)](https://tahaenasraoui-debug.github.io/gladiator-stream/)
@@ -12,9 +12,7 @@
 
 Built for the **Codex x TwitchCon Hackathon**.
 
-[Overview](#overview) | [Demo](#demo) | [Architecture](#system-architecture) | [Quick Start](#quick-start) | [OBS Setup](#obs--streamlabs-configuration) | [Gameplay](#gameplay--mechanics) | [Protocol](#websocket--rest-protocol)
-
----
+[Overview](#overview) | [Demo](#demo) | [Architecture](#system-architecture) | [Quick Start](#quick-start) | [OBS Setup](#obs--streamlabs-configuration) | [Gameplay](#gameplay--mechanics) | [Protocol](#websocket--rest-protocol) | [Contributing](#contributing)
 
 ## Overview
 
@@ -22,26 +20,20 @@ Built for the **Codex x TwitchCon Hackathon**.
 
 Viewers type native chat commands (`!spawn`, `!attack`, `!dodge`, `!heal`, `!taunt`, `!ult`) to drop custom fighters directly onto the broadcaster's arena stage or transparent OBS overlay (`?obs=true`). An authoritative Node.js server computes combat physics and multi-phase Boss AI at **30 ticks per second (TPS)** and streams state packets over local WebSockets to a **1920x1080 HTML5 Canvas** client running at **60 FPS** with linear interpolation (`lerp`).
 
----
-
 ## Demo
 
 **Live Demo:** [https://tahaenasraoui-debug.github.io/gladiator-stream/](https://tahaenasraoui-debug.github.io/gladiator-stream/)
 
 ![Gladiator Stream Arena Demo](assets/demo.png)
 
----
-
 ## Key Features
 
-- **Zero-Friction Twitch IRC Bridge**: Connects anonymously to any public Twitch channel via `tmi.js` with zero OAuth tokens or broadcaster API keys required.
+- **Anonymous Twitch IRC Bridge**: Connects anonymously to any public Twitch channel via `tmi.js` with zero OAuth tokens or broadcaster API keys required.
 - **Authoritative 30Hz Game Loop**: Server-side state machine handling gladiator movement, weapon range checks, knockback vectors, and Boss AI telegraphs.
 - **60 FPS Procedural Vector Canvas**: Zero external sprite sheets required. All gladiators, class weapons, boss animations, projectile arcs, and particle bursts are drawn procedurally via native HTML5 Canvas 2D primitives.
-- **Dynamic Raid Scaling**: Boss maximum HP scales dynamically in real time (`2500 Base HP + 650 HP per active gladiator`) while preserving current HP percentage.
+- **Dynamic Raid Scaling**: Boss maximum HP scales dynamically (`2500 Base HP + 650 HP per active gladiator`) while preserving current HP percentage.
 - **Chat Flood Protection & Garbage Collection**: Built-in `2000ms` per-user command rate limiter and automatic `60s` idle gladiator despawning keep CPU and memory overhead minimal during large chat raids.
 - **Offline Debug Simulator (`?debug=true`)**: Built-in control panel and REST endpoint (`/api/simulate`) to test crowd spawns, coordinated attacks, and boss kills locally without a live stream.
-
----
 
 ## System Architecture
 
@@ -79,8 +71,6 @@ Viewers type native chat commands (`!spawn`, `!attack`, `!dodge`, `!heal`, `!tau
 +-----------------------------------------------------------------------+
 
 ```
-
----
 
 ## Quick Start
 
@@ -124,8 +114,6 @@ Endpoints available once running:
 * **OBS Transparent Browser Source**: `http://localhost:3000/?obs=true`
 * **Interactive Simulator Drawer Open**: `http://localhost:3000/?debug=true`
 
----
-
 ## OBS & Streamlabs Configuration
 
 1. Open **OBS Studio** and select your target Scene.
@@ -142,8 +130,6 @@ Endpoints available once running:
 | **Refresh browser when scene becomes active** | Enabled |
 
 4. Place the Browser Source layer above your game capture or camera source. (Use `http://localhost:3000` without `?obs=true` for a standalone colosseum stage background.)
-
----
 
 ## Gameplay & Mechanics
 
@@ -172,7 +158,7 @@ Endpoints available once running:
 
 ### Boss Roster & Multi-Phase AI
 
-Defeating a Boss cycles through 6 distinct illustrated encounters (or switch directly in the simulator drawer / `POST /api/boss`):
+Defeating a Boss cycles through 6 boss encounters (or switch directly in the simulator drawer / `POST /api/boss`):
 
 | Boss | Title | Base HP | Arena Theme |
 | --- | --- | --- | --- |
@@ -200,8 +186,6 @@ Each encounter progresses through three combat phases:
 - **Simulator Drawer (`Controls` button / `?debug=true` / GitHub Pages)**: Includes **Auto-Raid** (`A` key), a 6-boss selector + **Next boss**, class spawn buttons, crowd actions, **OBS alpha** checkerboard preview (`B` key), and keyboard shortcuts (`1-4`, `Space`, `U`, `D`, `H`, `T`, `A`, `M`, `B`).
 
 When Boss HP reaches `0`, a victory summary displays the player who landed the final blow along with the **Top 5 Damage Dealers** leaderboard before spawning the next Boss in the roster.
-
----
 
 ## WebSocket & REST Protocol
 
@@ -235,8 +219,6 @@ curl -X POST http://localhost:3000/api/boss \
   -d '{"bossId": "corvus"}'
 ```
 
----
-
 ## Project Structure
 
 ```text
@@ -255,8 +237,6 @@ gladiator-stream/
     ├── audio.js          # Zero-asset procedural Web Audio SFX engine
     └── arena.js          # 60FPS Canvas 2D renderer, particle pool, dual-mode engine & VFX
 ```
-
----
 
 ## Contributing
 
@@ -277,8 +257,6 @@ Contributions, bug reports, and feature suggestions are welcome. For larger chan
 Never commit `.env` files or Twitch credentials.
 
 When reporting bugs, please include steps to reproduce, expected vs. actual behavior, and your environment details (OS, Node.js version, and browser/OBS version).
-
----
 
 ## License
 
