@@ -24,7 +24,11 @@ Viewers type native chat commands (`!spawn`, `!attack`, `!dodge`, `!heal`, `!tau
 
 **Live Demo:** [https://tahaenasraoui-debug.github.io/gladiator-stream/](https://tahaenasraoui-debug.github.io/gladiator-stream/)
 
-![Gladiator Stream Arena Demo](assets/demo.png)
+![Gladiator Stream Arena Demo](docs/assets/demo.gif)
+
+| Desktop Stage (1440×900) | Mobile Stage (390×844) |
+| :---: | :---: |
+| ![Desktop](docs/assets/desktop.png) | ![Mobile](docs/assets/mobile.png) |
 
 ## Key Features
 
