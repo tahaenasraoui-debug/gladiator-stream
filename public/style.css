@@ -39,10 +39,12 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+html.stage-mode,
 body.stage-mode {
   width: 100%;
   min-height: 100dvh;
-  height: auto;
+  height: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;

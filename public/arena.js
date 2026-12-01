@@ -293,6 +293,9 @@ function setControlsOpen(open) {
 
 function enableStageChrome(openDrawerByDefault) {
   if (isObsParam) return;
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.add('stage-mode');
+  }
   document.body.classList.add('stage-mode');
   fitOverlayToWindow();
   window.addEventListener('resize', fitOverlayToWindow);
