@@ -2068,7 +2068,7 @@ function drawGladiators(now, dt) {
     ctx.fillStyle = ultRatio >= 1 ? '#e59f47' : '#7da8c4';
     ctx.fillRect(-hpW / 2 + 1, -109, (hpW - 2) * ultRatio, 2.5);
 
-    ctx.font = '600 13px Inter, system-ui, sans-serif';
+    ctx.font = '600 13px Barlow, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#141312';
@@ -2077,7 +2077,7 @@ function drawGladiators(now, dt) {
     ctx.fillText(p.displayName, 0, -126);
 
     if (ultRatio >= 1) {
-      ctx.font = '500 11px Inter, system-ui, sans-serif';
+      ctx.font = '500 11px Barlow, system-ui, sans-serif';
       ctx.strokeText('Ult ready', 0, -140);
       ctx.fillStyle = '#de7b2f';
       ctx.fillText('Ult ready', 0, -140);
@@ -2548,7 +2548,7 @@ function drawFloatingTexts(dt) {
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, ft.alpha);
-    ctx.font = `600 ${Math.round(18 * ft.scale * ft.pop)}px Inter, system-ui, sans-serif`;
+    ctx.font = `600 ${Math.round(18 * ft.scale * ft.pop)}px Barlow, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#141312';
@@ -3139,7 +3139,7 @@ function dispatchUserCommand(username, command) {
 }
 
 window.selectBossById = function(bossId) {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   if (standaloneMode) {
     const idx = BOSS_ROSTER.findIndex((b) => b.id === bossId);
     if (idx !== -1) applyLocalBoss(idx, false);
@@ -3157,7 +3157,7 @@ window.selectBossById = function(bossId) {
 };
 
 window.nextBoss = function() {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   if (standaloneMode) {
     applyLocalBoss((localGame.bossIndex + 1) % BOSS_ROSTER.length, false);
     return;
@@ -3179,7 +3179,7 @@ window.toggleDebugPanel = function() {
 };
 
 window.simCmd = function(command) {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   const activePool = Array.from(clientPlayers.values()).map((p) => p.displayName);
   const pool = !command.startsWith('!spawn') && activePool.length > 0 ? activePool : demoNames;
   const randomUser = pool[Math.floor(Math.random() * pool.length)];
@@ -3187,7 +3187,7 @@ window.simCmd = function(command) {
 };
 
 window.simCrowdAttack = function() {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   const targets = clientPlayers.size > 0
     ? Array.from(clientPlayers.values()).map((p) => p.displayName)
     : demoNames;
@@ -3197,7 +3197,7 @@ window.simCrowdAttack = function() {
 };
 
 window.dispatchDemoAction = function(action) {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   const players = Array.from(clientPlayers.values());
 
   switch (action) {
@@ -3267,7 +3267,7 @@ function runAutoRaidStep() {
 }
 
 window.toggleAutoRaid = function() {
-  if (audioEngine) audioEngine.unlock();
+  if (audioEngine) audioEngine.prime();
   autoRaidEnabled = !autoRaidEnabled;
   if (autoRaidBtnEl) {
     autoRaidBtnEl.textContent = autoRaidEnabled ? 'Stop auto-raid' : 'Start auto-raid';
