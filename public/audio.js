@@ -139,7 +139,7 @@
   }
 
   const GladiatorAudio = {
-    unlock() {
+    prime() {
       if (!enabled) return;
       ensureContext();
     },
