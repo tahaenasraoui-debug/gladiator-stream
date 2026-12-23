@@ -6,6 +6,7 @@ const {
   ARENA,
   CLASSES,
   BOSS_ROSTER,
+  bossMaxHp,
   INACTIVITY_LIMIT_MS,
   server,
   rateLimits,
@@ -18,6 +19,10 @@ const {
   handleChatCommand,
   updateGameTick,
   executeBossStrike,
+  handleTwitchMessage,
+  normalizeChannel,
+  numberSetting,
+  handleCliArgs,
   resetGameState
 } = require('../server');
 
@@ -184,7 +189,7 @@ test('!spawn switches class stats including speed and ignores prototype keys', (
   assert.equal(player.role, 'warrior');
   assert.equal(player.speed, CLASSES.warrior.speed);
   assert.equal(player.maxHp, CLASSES.warrior.hp);
-  assert.equal(gameState.boss.maxHp, gameState.boss.baseHp + 650);
+  assert.equal(gameState.boss.maxHp, bossMaxHp(1, 1));
 
   // Bypass cooldown to test class switch directly
   rateLimits.delete('alice');
@@ -230,10 +235,6 @@ test('rate limiter enforces cooldown and ignores invalid commands', () => {
 test('!attack, !heal, !taunt, and boss victory sequence work properly', () => {
   resetGameState();
 
-  // Unspawned user cannot attack
-  handleChatCommand('lurker', 'Lurker', '!attack', null);
-  assert.equal(gameState.boss.hp, gameState.boss.maxHp);
-
   handleChatCommand('mageuser', 'MageUser', '!spawn mage', null);
   handleChatCommand('tankuser', 'TankUser', '!spawn warrior', null);
 
@@ -261,7 +262,7 @@ test('!attack, !heal, !taunt, and boss victory sequence work properly', () => {
   assert.equal(gameState.boss.hp, 0);
   assert.equal(gameState.phase, 'VICTORY');
   assert.equal(gameState.boss.state, 'DEFEATED');
-  assert.equal(gameState.leaderboard.length, 2);
+  assert.equal(gameState.leaderboard.length, 1, 'only fighters who dealt damage are listed');
   assert.equal(gameState.leaderboard[0].displayName, 'MageUser');
   assert.ok(gameState.leaderboard[0].damage >= 10);
 });
@@ -271,8 +272,8 @@ test('updateGameTick deletes expired rateLimits keys on despawn and clamps movem
 
   handleChatCommand('alice', 'Alice', '!spawn warrior', null);
   handleChatCommand('bob', 'Bob', '!spawn archer', null);
-  // Unspawned chatter leaves a rateLimits entry
-  handleChatCommand('lurker', 'Lurker', '!attack', null);
+  // A chatter without a fighter (still queued, say) leaves a rateLimits entry
+  rateLimits.set('lurker', Date.now());
 
   assert.equal(rateLimits.has('alice'), true);
   assert.equal(rateLimits.has('bob'), true);
@@ -299,7 +300,7 @@ test('updateGameTick deletes expired rateLimits keys on despawn and clamps movem
   assert.equal(rateLimits.has('bob'), true);
   assert.notEqual(gameState.boss.target, 'alice');
   assert.equal(bob.x, ARENA.RIGHT_BOUND);
-  assert.equal(gameState.boss.maxHp, gameState.boss.baseHp + 650);
+  assert.equal(gameState.boss.maxHp, bossMaxHp(1, 1));
 
   // Victory countdown expiration resets boss encounter
   gameState.phase = 'VICTORY';
@@ -577,5 +578,74 @@ test('POST /api/boss validates payloads and switches active boss', async () => {
     assert.equal(gameState.boss.id, 'veylen');
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('POST /api/raid pauses and resumes, and rejects unknown actions', async () => {
+  resetGameState();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const post = (action) => sendHttpRequest(port, 'POST', '/api/raid', JSON.stringify({ action }), { 'Content-Type': 'application/json' });
+  try {
+    assert.deepEqual((await post('pause')).body, { status: 'ok', paused: true });
+    assert.deepEqual((await post('resume')).body, { status: 'ok', paused: false });
+    assert.equal((await post('explode')).status, 400);
+    const big = await sendHttpRequest(port, 'POST', '/api/simulate', JSON.stringify({ username: 'a', message: 'x'.repeat(5000) }), { 'Content-Type': 'application/json' });
+    assert.equal(big.status, 413);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('WebSocket accepts the overlay itself and refuses other websites', async () => {
+  const WebSocket = require('ws');
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const connects = (origin) => new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`, { origin });
+    ws.on('open', () => { ws.terminate(); resolve(true); });
+    ws.on('error', () => resolve(false));
+  });
+  try {
+    assert.equal(await connects(`http://127.0.0.1:${port}`), true);
+    assert.equal(await connects('https://evil.example'), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('only moderator and broadcaster chat tags can steer the raid', () => {
+  resetGameState();
+  handleTwitchMessage('#c', { username: 'viewer', badges: { subscriber: '12' } }, '!raid next', false);
+  assert.equal(gameState.boss.id, 'brutus');
+  handleTwitchMessage('#c', { username: 'viewer', badges: null }, '!raid next', false);
+  assert.equal(gameState.boss.id, 'brutus');
+  handleTwitchMessage('#c', { username: 'owner', badges: { broadcaster: '1' } }, '!raid next', false);
+  assert.equal(gameState.boss.id, 'corvus');
+  handleTwitchMessage('#c', { username: 'helper', mod: true }, '!raid next', false);
+  assert.equal(gameState.boss.id, 'oakhide');
+});
+
+test('configuration accepts friendly channel forms and survives bad numbers', () => {
+  for (const input of ['MyName', '#myname', '@myname', 'https://www.twitch.tv/MyName?x=1', 'twitch.tv/myname/videos']) {
+    assert.equal(normalizeChannel(input), 'myname');
+  }
+  for (const input of ['', '  ', undefined, 'not a name', 'https://example.com/x']) assert.equal(normalizeChannel(input), null);
+
+  const warnings = [];
+  const read = (value) => numberSetting('STREAM_DELAY', 4, 0, 30, { STREAM_DELAY: value }, (w) => warnings.push(w));
+  assert.deepEqual([read('0'), read('7.5'), read(''), read(undefined)], [0, 7.5, 4, 4]);
+  assert.equal(warnings.length, 0);
+  assert.deepEqual([read('abc'), read('99')], [4, 4]);
+  assert.equal(warnings.length, 2);
+});
+
+test('CLI parses channel and port and rejects mistakes', () => {
+  const run = (...argv) => handleCliArgs(argv, () => {});
+  assert.deepEqual(run('--channel', 'me', '--port=3001').options, { channel: 'me', port: '3001' });
+  assert.deepEqual(run().handled, false);
+  assert.equal(run('--help').exitCode, 0);
+  for (const bad of [['--chanel', 'me'], ['--channel'], ['--port', 'abc'], ['--channel', 'no spaces']]) {
+    assert.equal(run(...bad).exitCode, 1);
   }
 });

@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [18, 20, 22]
+        node-version: [18, 20, 22, 24]
 
     steps:
       - name: Checkout repository
@@ -30,6 +30,4 @@ jobs:
         run: npm ci && npm test
 
       - name: Syntax check
-        run: |
-          node --check server.js
-          node --check public/arena.js
+        run: npm run check
