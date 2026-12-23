@@ -50,13 +50,16 @@ function createMockElement(tagName) {
     classList: {
       add(cls) { classes.add(cls); },
       remove(cls) { classes.delete(cls); },
-      contains(cls) { return classes.has(cls); }
+      contains(cls) { return classes.has(cls); },
+      toggle(cls, on = !classes.has(cls)) { classes[on ? 'add' : 'delete'](cls); return on; }
     }
   };
   return el;
 }
 
-function loadArenaInMockDom() {
+function loadArenaInMockDom({ hostname = 'localhost', search = '' } = {}) {
+  const sockets = [];
+  const timers = [];
   const elements = new Map();
   const ids = [
     'arena-canvas',
@@ -70,6 +73,7 @@ function loadArenaInMockDom() {
     'victory-banner',
     'victory-killer',
     'leaderboard-list',
+    'awards-list',
     'victory-countdown',
     'debug-panel'
   ];
@@ -80,6 +84,7 @@ function loadArenaInMockDom() {
 
   const document = {
     body: { classList: createMockElement('body').classList },
+    documentElement: createMockElement('html'),
     getElementById(id) {
       return elements.get(id) || createMockElement('div');
     },
@@ -96,7 +101,7 @@ function loadArenaInMockDom() {
   const windowObj = {
     innerWidth: 1920,
     innerHeight: 1080,
-    location: { hostname: 'localhost', protocol: 'http:', search: '', host: 'localhost:3000' },
+    location: { hostname, protocol: 'http:', search, host: 'localhost:3000' },
     addEventListener() {}
   };
 
@@ -107,9 +112,10 @@ function loadArenaInMockDom() {
     performance: { now: () => 0 },
     requestAnimationFrame: () => 0,
     setInterval: () => 0,
-    setTimeout: () => 0,
+    setTimeout: (fn) => timers.push(fn),
+    clearTimeout() {},
     WebSocket: class MockWebSocket {
-      constructor() {}
+      constructor() { sockets.push(this); }
     },
     console,
     Math,
@@ -122,10 +128,14 @@ function loadArenaInMockDom() {
     JSON
   });
 
+  const engineCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'engine.js'), 'utf8');
+  vm.runInContext(engineCode, context, { filename: 'public/engine.js' });
+  const artCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'art.js'), 'utf8');
+  vm.runInContext(artCode, context, { filename: 'public/art.js' });
   const arenaCode = fs.readFileSync(path.join(__dirname, '..', 'public', 'arena.js'), 'utf8');
   vm.runInContext(arenaCode, context, { filename: 'public/arena.js' });
 
-  return { context, elements };
+  return { context, elements, sockets, timers };
 }
 
 test('showVictoryBanner builds safe DOM nodes without innerHTML and neutralizes XSS payloads', () => {
@@ -140,12 +150,12 @@ test('showVictoryBanner builds safe DOM nodes without innerHTML and neutralizes 
 
   context.showVictoryBanner(xssKiller, [
     { rank: 1, displayName: xssName, role: xssRole, damage: 1337 }
-  ]);
+  ], [{ title: 'Top healer', displayName: xssName, value: 90, unit: 'HP healed' }]);
 
   assert.equal(elements.get('victory-banner').classList.contains('hidden'), false);
   assert.equal(
     elements.get('victory-killer').textContent,
-    `Final Blow Delivered By: ${xssKiller}`
+    `Final blow by ${xssKiller}`
   );
 
   assert.equal(leaderboardList.children.length, 1);
@@ -167,7 +177,28 @@ test('showVictoryBanner builds safe DOM nodes without innerHTML and neutralizes 
   assert.equal(dmgSpan.className, 'leader-dmg');
   assert.equal(dmgSpan.textContent, `${(1337).toLocaleString()} DMG`);
 
+  const award = elements.get('awards-list').children[0];
+  assert.deepEqual(award.children.map((c) => c.textContent), ['Top healer', xssName, '90 HP healed']);
+
   // Verify no raw innerHTML usage in showVictoryBanner source
   const arenaSource = fs.readFileSync(path.join(__dirname, '..', 'public', 'arena.js'), 'utf8');
   assert.equal(arenaSource.includes('innerHTML'), false);
+});
+
+test('the live overlay reconnects after losing the server and never starts the demo', () => {
+  const { context, sockets, timers } = loadArenaInMockDom({ search: '?obs=true' });
+  assert.equal(sockets.length, 1);
+
+  sockets[0].onclose();
+  assert.equal(vm.runInContext('demoEngine', context), null);
+  assert.equal(vm.runInContext('clientPlayers.size', context), 0);
+
+  timers.forEach((fn) => fn());
+  assert.equal(sockets.length, 2, 'expected a second connection attempt');
+});
+
+test('the serverless demo runs the shared engine without opening a socket', () => {
+  const { context, sockets } = loadArenaInMockDom({ hostname: 'someone.github.io' });
+  assert.equal(sockets.length, 0);
+  assert.equal(vm.runInContext('demoEngine.state.players.size', context), 4);
 });
